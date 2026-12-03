@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         String   @default("CLIENT") // ADMIN | CLIENT
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Category {
+  id          String           @id @default(cuid())
+  name        String           @unique
+  slug        String           @unique
+  description String?
+  imageUrl    String?
+  sortOrder   Int              @default(0)
+  isActive    Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  fabrics     FabricCategory[]
+
+  @@index([isActive, sortOrder])
+}
+
+model Fabric {
+  id                   String           @id @default(cuid())
+  referenceNumber      String           @unique
+  hangerReference      String?
+  fabricName           String
+  slug                 String           @unique
+  hangerPreparingDate  String?
+  style                String?
+  fabricConstruction   String?
+  fabricComposition    String?
+  yarnCount            String?
+  stitchLength         String?
+  color                String?
+  gsm                  Int?
+  foundGsm             Int?
+  gsmText              String?
+  dyeingBatchNumber    String?
+  machineSpecification String?
+  machineDiameter      String?
+  gauge                String?
+  finishedWidth        String?
+  specialFinish        String?
+  remarks              String?
+  description          String?
+  technicalNotes       String?
+  applications         String?
+  availableColors      String?
+  status               String           @default("DRAFT") // DRAFT | PUBLISHED | ARCHIVED
+  isFeatured           Boolean          @default(false)
+  isPublished          Boolean          @default(false)
+  isDemo               Boolean          @default(false)
+  dataSource           String           @default("MANUAL") // MANUAL | PHYSICAL_HANGER_SAMPLE | CSV_IMPORT | OCR_VERIFIED
+  ocrMetadata          String?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  categories FabricCategory[]
+  images     FabricImage[]
+
+  @@index([status, isPublished])
+  @@index([fabricName])
+  @@index([fabricConstruction])
+  @@index([color])
+  @@index([gsm])
+  @@index([isFeatured])
+  @@index([updatedAt])
+}
+
+model FabricCategory {
+  fabricId   String
+  categoryId String
+  isPrimary  Boolean  @default(false)
+  fabric     Fabric   @relation(fields: [fabricId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([fabricId, categoryId])
+  @@index([categoryId])
+}
+
+model FabricImage {
+  id          String   @id @default(cuid())
+  fabricId    String
+  imageUrl    String
+  originalUrl String?
+  imageType   String   @default("MAIN_SWATCH") // MAIN_SWATCH | CLOSEUP_TEXTURE | FULL_HANGER | LABEL | ADDITIONAL_ANGLE
+  altText     String?
+  sortOrder   Int      @default(0)
+  isPrimary   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  fabric Fabric @relation(fields: [fabricId], references: [id], onDelete: Cascade)
+
+  @@index([fabricId, sortOrder])
+}
+
+model AppSetting {
+  id                  String   @id @default("default")
+  accessMode          String   @default("PUBLIC") // PUBLIC | PASSWORD | AUTHENTICATED
+  libraryPasscodeHash String?
+  enablePdfExport     Boolean  @default(true)
+  companyName         String   @default("Northern Tosrifa Group")
+  divisionName        String   @default("Fashion Asia Limited")
+  companyAddress      String   @default("4/2 A, Plot-49 & 57, 135 Gopalpur, Munnu Nagar, Tongi, Gazipur, Bangladesh")
+  companyPhone        String   @default("+88-02-9817461-63")
+  companyEmail        String   @default("info@ntg.com.bd")
+  companyWebsite      String   @default("https://www.ntg.com.bd")
+  updatedAt           DateTime @updatedAt
+}

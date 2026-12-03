@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+  <defs>
+    <pattern id="knit" width="16" height="16" patternUnits="userSpaceOnUse">
+      <path d="M0 8 L8 0 L16 8 L8 16 Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="600" fill="#1E2D5A"/>
+  <rect width="800" height="600" fill="url(#knit)"/>
+  <rect x="40" y="40" width="720" height="520" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="2" stroke-dasharray="10 6"/>
+  <rect x="140" y="185" width="520" height="230" rx="6" fill="#FFFFFF" fill-opacity="0.93" stroke="#17234B" stroke-width="2"/>
+  <text x="400" y="232" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" letter-spacing="2" fill="#991B1B">DEMO PLACEHOLDER — NOT ACTUAL NTG INVENTORY</text>
+  <text x="400" y="276" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="28" font-weight="700" fill="#17234B">DEMO-SJ-101</text>
+  <text x="400" y="312" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="600" fill="#343A40">Combed Single Jersey</text>
+  <text x="400" y="346" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#4B5563">Navy • 160 GSM</text>
+  <text x="400" y="386" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#6B7280">Upload real swatch photograph from Admin Panel</text>
+</svg>

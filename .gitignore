@@ -1,0 +1,46 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env & secrets
+.env
+.env*.local
+
+# local sqlite databases
+/prisma/dev.db
+/prisma/dev.db-journal
+
+# user uploaded runtime assets (keep sample assets committed)
+/public/uploads/fabrics/*
+!/public/uploads/fabrics/.gitkeep
+/public/uploads/originals/*
+!/public/uploads/originals/.gitkeep
+
+# raw local reference files (kept locally only, not committed)
+/Logo CMYK FAL-01.png
+/Screenshot *.png
+/WhatsApp Image *.jpeg
+/docs/
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
