@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { del } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
@@ -180,12 +181,16 @@ export async function DELETE(
 
     await prisma.fabric.delete({ where: { id } });
 
-    // Clean up local uploaded files (never delete shared sample assets)
+    // Clean up uploaded files (Vercel Blob or local disk; never delete shared sample assets)
+    const blobUrlsToDelete: string[] = [];
     for (const img of fabric.images) {
       for (const relUrl of [img.imageUrl, img.originalUrl]) {
-        if (
-          relUrl &&
-          (relUrl.startsWith("/uploads/fabrics/") || relUrl.startsWith("/uploads/originals/"))
+        if (!relUrl) continue;
+        if (relUrl.startsWith("https://")) {
+          blobUrlsToDelete.push(relUrl);
+        } else if (
+          relUrl.startsWith("/uploads/fabrics/") ||
+          relUrl.startsWith("/uploads/originals/")
         ) {
           const fullPath = path.join(process.cwd(), "public", relUrl);
           if (fs.existsSync(fullPath)) {
@@ -193,6 +198,12 @@ export async function DELETE(
           }
         }
       }
+    }
+
+    if (blobUrlsToDelete.length > 0 && process.env.BLOB_READ_WRITE_TOKEN) {
+      await del(blobUrlsToDelete).catch((err) =>
+        console.warn("Blob delete warning:", err)
+      );
     }
 
     return NextResponse.json({ deleted: true });

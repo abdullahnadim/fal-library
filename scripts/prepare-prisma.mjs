@@ -6,19 +6,21 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 
 /**
- * Configures Prisma for the active environment and generates the client when needed:
+ * Configures Prisma for the active environment:
  * - Uses PostgreSQL (`prisma/schema.postgresql.prisma`) when DATABASE_URL is postgres:// or postgresql://
  * - Uses SQLite (`prisma/schema.prisma`) for local `file:` URLs or when DATABASE_URL is unset
  * - Runs `prisma generate` automatically on fresh installs/CI or whenever the datasource provider changes.
+ * - On Vercel builds with Postgres configured, automatically syncs schema and seeds initial catalog data.
  */
 const root = process.cwd();
 const targetSchema = path.join(root, "prisma", "schema.prisma");
 const pgSchema = path.join(root, "prisma", "schema.postgresql.prisma");
 const dbUrl = (process.env.DATABASE_URL || "").trim().toLowerCase();
+const isPostgres = dbUrl.startsWith("postgres://") || dbUrl.startsWith("postgresql://");
 
 let schemaChanged = false;
 
-if (dbUrl.startsWith("postgres://") || dbUrl.startsWith("postgresql://")) {
+if (isPostgres) {
   if (fs.existsSync(pgSchema)) {
     const nextContent =
       fs
@@ -53,4 +55,10 @@ if (schemaChanged || !clientExists) {
   execSync("npx prisma generate", { stdio: "inherit" });
 } else {
   console.log("[prepare-prisma] Prisma Client already up to date.");
+}
+
+if (isPostgres && (process.env.VERCEL === "1" || process.env.AUTO_DB_SYNC === "1")) {
+  console.log("[prepare-prisma] Syncing PostgreSQL schema and initial seed data...");
+  execSync("npx prisma db push --skip-generate", { stdio: "inherit" });
+  execSync("npx tsx prisma/seed.ts", { stdio: "inherit" });
 }

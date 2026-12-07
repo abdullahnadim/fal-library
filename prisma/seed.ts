@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
 
@@ -16,6 +15,10 @@ function createDemoPlaceholderSvg(opts: {
   gsmLabel: string;
 }) {
   const dir = path.join(process.cwd(), "public", "uploads", "samples");
+  const filePath = path.join(dir, opts.filename);
+  if (fs.existsSync(filePath)) {
+    return `/uploads/samples/${opts.filename}`;
+  }
   fs.mkdirSync(dir, { recursive: true });
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
   <defs>
@@ -58,29 +61,26 @@ const INITIAL_CATEGORIES = [
 async function main() {
   console.log("Seeding Fashion Asia Limited — Digital Library database...");
 
-  // 1. Seed Administrator from environment variables (or generate a one-time random password)
+  // 1. Seed Administrator only if SEED_ADMIN_PASSWORD is explicitly provided
   const adminEmail = (process.env.SEED_ADMIN_EMAIL || "admin@ntg.com.bd").trim().toLowerCase();
   const envAdminPassword = process.env.SEED_ADMIN_PASSWORD?.trim();
-  const generatedAdminPassword = envAdminPassword || crypto.randomBytes(12).toString("base64url");
-
-  const existingAdmin = await prisma.user.findUnique({ where: { email: adminEmail } });
-  if (!existingAdmin) {
-    const adminPasswordHash = await bcrypt.hash(generatedAdminPassword, 10);
-    await prisma.user.create({
-      data: {
-        email: adminEmail,
-        name: "NTG Library Administrator",
-        passwordHash: adminPasswordHash,
-        role: "ADMIN",
-        isActive: true,
-      },
-    });
-    if (!envAdminPassword) {
-      console.log(`Created initial admin (${adminEmail}) with generated password: ${generatedAdminPassword}`);
-      console.log("Store this password securely and change it after first sign-in.");
-    } else {
+  if (envAdminPassword) {
+    const existingAdmin = await prisma.user.findUnique({ where: { email: adminEmail } });
+    if (!existingAdmin) {
+      const adminPasswordHash = await bcrypt.hash(envAdminPassword, 10);
+      await prisma.user.create({
+        data: {
+          email: adminEmail,
+          name: "NTG Library Administrator",
+          passwordHash: adminPasswordHash,
+          role: "ADMIN",
+          isActive: true,
+        },
+      });
       console.log(`Created initial admin (${adminEmail}) using SEED_ADMIN_PASSWORD.`);
     }
+  } else {
+    console.log("Skipping admin creation (no SEED_ADMIN_PASSWORD set; use /setup on first visit).");
   }
 
   // Optional client demo account if explicitly configured via environment variables

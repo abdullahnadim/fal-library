@@ -6,13 +6,23 @@ import { NextResponse } from "next/server";
 import { canAccessLibrary } from "@/lib/settings";
 import { getPublishedFabricDetail } from "@/lib/catalog";
 
-async function loadImageBufferForPdf(relativeUrl: string): Promise<Buffer | null> {
-  const safeRel = relativeUrl.replace(/^\/+/, "");
-  const fullPath = path.join(process.cwd(), "public", safeRel);
-  if (!fs.existsSync(fullPath)) return null;
+async function loadImageBufferForPdf(imageUrl: string): Promise<Buffer | null> {
+  let raw: Buffer;
+  let ext = "";
 
-  const raw = fs.readFileSync(fullPath);
-  const ext = path.extname(fullPath).toLowerCase();
+  if (imageUrl.startsWith("http://") || imageUrl.startsWith("https://")) {
+    const res = await fetch(imageUrl);
+    if (!res.ok) return null;
+    raw = Buffer.from(await res.arrayBuffer());
+    ext = path.extname(new URL(imageUrl).pathname).toLowerCase();
+  } else {
+    const safeRel = imageUrl.replace(/^\/+/, "");
+    const fullPath = path.join(process.cwd(), "public", safeRel);
+    if (!fs.existsSync(fullPath)) return null;
+    raw = fs.readFileSync(fullPath);
+    ext = path.extname(fullPath).toLowerCase();
+  }
+
   if (ext === ".png" || ext === ".jpg" || ext === ".jpeg") {
     return raw;
   }

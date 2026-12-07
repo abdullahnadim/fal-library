@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import sharp from "sharp";
+import { put, del } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
@@ -55,10 +56,13 @@ export async function POST(
     const altText = String(formData.get("altText") || "").trim() || null;
     const markAsPrimary = formData.get("isPrimary") === "true";
 
+    const useVercelBlob = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
     const fabricsDir = path.join(process.cwd(), "public", "uploads", "fabrics");
     const originalsDir = path.join(process.cwd(), "public", "uploads", "originals");
-    fs.mkdirSync(fabricsDir, { recursive: true });
-    fs.mkdirSync(originalsDir, { recursive: true });
+    if (!useVercelBlob) {
+      fs.mkdirSync(fabricsDir, { recursive: true });
+      fs.mkdirSync(originalsDir, { recursive: true });
+    }
 
     let nextOrder =
       fabric.images.length > 0
@@ -96,17 +100,37 @@ export async function POST(
       const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
       const safeExt = ["jpg", "jpeg", "png", "webp"].includes(ext) ? ext : "jpg";
 
-      // Store original image preserving raw capture
       const originalFileName = `${fabric.slug}-${uniqueId}.${safeExt}`;
-      fs.writeFileSync(path.join(originalsDir, originalFileName), buffer);
-
-      // Generate high-resolution web-optimized display image without color alterations
       const optimizedFileName = `${fabric.slug}-${uniqueId}.webp`;
-      await sharp(buffer)
+
+      const optimizedBuffer = await sharp(buffer)
         .rotate() // respect EXIF orientation
         .resize({ width: 1800, height: 1800, fit: "inside", withoutEnlargement: true })
         .webp({ quality: 88 })
-        .toFile(path.join(fabricsDir, optimizedFileName));
+        .toBuffer();
+
+      let imageUrl: string;
+      let originalUrl: string;
+
+      if (useVercelBlob) {
+        const [origBlob, optBlob] = await Promise.all([
+          put(`originals/${originalFileName}`, buffer, {
+            access: "public",
+            contentType: file.type,
+          }),
+          put(`fabrics/${optimizedFileName}`, optimizedBuffer, {
+            access: "public",
+            contentType: "image/webp",
+          }),
+        ]);
+        originalUrl = origBlob.url;
+        imageUrl = optBlob.url;
+      } else {
+        fs.writeFileSync(path.join(originalsDir, originalFileName), buffer);
+        fs.writeFileSync(path.join(fabricsDir, optimizedFileName), optimizedBuffer);
+        originalUrl = `/uploads/originals/${originalFileName}`;
+        imageUrl = `/uploads/fabrics/${optimizedFileName}`;
+      }
 
       const shouldBePrimary =
         (markAsPrimary && idx === 0) || (fabric.images.length === 0 && idx === 0);
@@ -114,8 +138,8 @@ export async function POST(
       const saved = await prisma.fabricImage.create({
         data: {
           fabricId: id,
-          imageUrl: `/uploads/fabrics/${optimizedFileName}`,
-          originalUrl: `/uploads/originals/${originalFileName}`,
+          imageUrl,
+          originalUrl,
           imageType,
           altText: altText || `${fabric.fabricName} (${fabric.referenceNumber})`,
           sortOrder: nextOrder++,
@@ -218,16 +242,26 @@ export async function DELETE(
 
     await prisma.fabricImage.delete({ where: { id: imageId } });
 
+    const blobUrlsToDelete: string[] = [];
     for (const relUrl of [image.imageUrl, image.originalUrl]) {
-      if (
-        relUrl &&
-        (relUrl.startsWith("/uploads/fabrics/") || relUrl.startsWith("/uploads/originals/"))
+      if (!relUrl) continue;
+      if (relUrl.startsWith("https://")) {
+        blobUrlsToDelete.push(relUrl);
+      } else if (
+        relUrl.startsWith("/uploads/fabrics/") ||
+        relUrl.startsWith("/uploads/originals/")
       ) {
         const fullPath = path.join(process.cwd(), "public", relUrl);
         if (fs.existsSync(fullPath)) {
           fs.unlinkSync(fullPath);
         }
       }
+    }
+
+    if (blobUrlsToDelete.length > 0 && process.env.BLOB_READ_WRITE_TOKEN) {
+      await del(blobUrlsToDelete).catch((err) =>
+        console.warn("Blob delete warning:", err)
+      );
     }
 
     if (image.isPrimary) {
