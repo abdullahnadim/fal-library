@@ -10,6 +10,39 @@ interface LibraryPageProps {
 }
 
 export default async function LibraryPage({ searchParams }: LibraryPageProps) {
+  const hasDatabaseUrl = Boolean(
+    process.env.DATABASE_URL ||
+      process.env.DATABASE_URL_POOLED ||
+      process.env.POSTGRES_URL
+  );
+
+  if (!hasDatabaseUrl) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F4F5F7] px-4">
+        <div className="w-full max-w-lg rounded-md border border-[#E5E7EB] bg-white p-8 text-center shadow-sm">
+          <img
+            src="/brand/fal-logo.png"
+            alt="Fashion Asia Limited Logo"
+            className="mx-auto mb-4 h-16 w-16 object-contain"
+          />
+          <h1 className="text-xl font-bold text-[#17234B]">
+            Database Connection Pending
+          </h1>
+          <p className="mt-2 text-sm text-gray-600">
+            The Digital Fabric Library is deployed, and just needs a free PostgreSQL database
+            attached (`DATABASE_URL`) in Vercel Storage.
+          </p>
+          <p className="mt-4 rounded bg-[#F4F5F7] p-3 text-xs text-gray-600">
+            In Vercel → Project <strong>fal-library</strong> → <strong>Storage</strong> →{" "}
+            <strong>Create Database</strong> → select free <strong>Neon</strong> or{" "}
+            <strong>Prisma Postgres</strong>, then redeploy. Tables and sample records will be
+            created automatically.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   const access = await canAccessLibrary();
   if (!access.allowed) {
     return (

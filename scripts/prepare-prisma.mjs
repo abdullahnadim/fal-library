@@ -15,7 +15,14 @@ const require = createRequire(import.meta.url);
 const root = process.cwd();
 const targetSchema = path.join(root, "prisma", "schema.prisma");
 const pgSchema = path.join(root, "prisma", "schema.postgresql.prisma");
-const dbUrl = (process.env.DATABASE_URL || "").trim().toLowerCase();
+const dbUrl = (
+  process.env.DATABASE_URL ||
+  process.env.POSTGRES_URL ||
+  process.env.DATABASE_URL_POOLED ||
+  ""
+)
+  .trim()
+  .toLowerCase();
 const isPostgres = dbUrl.startsWith("postgres://") || dbUrl.startsWith("postgresql://");
 const shouldSyncDb = process.argv.includes("--sync-db");
 
@@ -63,7 +70,20 @@ if (
   isPostgres &&
   (process.env.VERCEL === "1" || process.env.AUTO_DB_SYNC === "1")
 ) {
+  const directUrl =
+    process.env.DATABASE_URL_UNPOOLED ||
+    process.env.POSTGRES_URL_NON_POOLING ||
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_URL;
+  const syncEnv = { ...process.env, DATABASE_URL: directUrl };
+
   console.log("[prepare-prisma] Syncing PostgreSQL schema and initial seed data...");
-  execSync("npx --no-install prisma db push --skip-generate", { stdio: "inherit" });
-  execSync("npx --no-install tsx prisma/seed.ts", { stdio: "inherit" });
+  execSync("npx --no-install prisma db push --skip-generate", {
+    stdio: "inherit",
+    env: syncEnv,
+  });
+  execSync("npx --no-install tsx prisma/seed.ts", {
+    stdio: "inherit",
+    env: syncEnv,
+  });
 }
